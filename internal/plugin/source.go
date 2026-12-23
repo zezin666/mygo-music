@@ -350,3 +350,10 @@ func hasHeader(headers map[string]string, name string) bool {
 	}
 	return false
 }
+
+// Scrobble is optional, independently of the played notification.
+func (p *Plugin) Scrobble(l music.Listen) {
+	if err := p.call("scrobble", l, nil); err != nil && !errors.Is(err, music.ErrUnsupported) {
+		log.Printf("plugin %s: scrobble: %v", p.manifest.ID, err)
+	}
+}

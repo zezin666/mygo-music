@@ -482,3 +482,16 @@ type Source interface {
 	RemoteDevices() ([]Device, error)
 	RemoteUse(deviceID string) error
 }
+
+// Listen describes one run of a track, in milliseconds.
+type Listen struct {
+	ID        string `json:"id"`
+	Duration  int64  `json:"duration"`
+	Listened  int64  `json:"listened"`
+	Completed bool   `json:"completed"`
+}
+
+// Scrobbler receives listening time off the main thread.
+type Scrobbler interface {
+	Scrobble(Listen)
+}

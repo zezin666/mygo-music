@@ -118,6 +118,7 @@ Export a function for each thing the plugin does. Each takes one object of param
 | `suggest` | `{query}` | `[string]` |
 | `recent` | | `[Track]` |
 | `played` | `{id}` | |
+| `scrobble` | `{id, duration, listened, completed}` | Optional for stream sources. Once per play on natural end (including each repeat) or track change. Milliseconds of track length and audio played, excluding seek jumps. Replaying sections counts again. `completed` means playback reached the end. No notification on app exit. |
 | `liked` | `{offset}` | `{tracks, more}` |
 | `isLiked` | `{ids}` | `{id: bool}` |
 | `like`, `likeEpisode` | `{id, on}` | `like` likes a song, and `likeEpisode` an episode: without it, episodes show no heart |

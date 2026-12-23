@@ -720,3 +720,18 @@ func TestLoadKeepsToItsFolders(t *testing.T) {
 		}
 	}
 }
+
+// A scrobble reaches the plugin with elapsed time distinct from track length.
+func TestScrobble(t *testing.T) {
+	p := load(t, plain, `
+let last;
+export function scrobble(l) { last = l }
+export function recent() {
+ return [{id:last.id,name:[last.duration,last.listened,last.completed].join("/")}]
+}`)
+	p.Scrobble(music.Listen{ID: "42", Duration: 90000, Listened: 7000, Completed: false})
+	tracks, err := p.Recent()
+	if err != nil || len(tracks) != 1 || tracks[0].ID != "42" || tracks[0].Name != "90000/7000/false" {
+		t.Fatal(tracks, err)
+	}
+}

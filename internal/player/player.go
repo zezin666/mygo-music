@@ -68,7 +68,7 @@ type Player struct {
 	track   *music.Track
 	out     *audio.Player
 	stream  stream
-	watch   *watched // stream, as out plays it
+	watch   *watched      // stream, as out plays it
 	info    *music.Stream // what the current track streams
 	fade    fader
 	gain    float64 // the current track's normalizing gain
@@ -101,6 +101,7 @@ type Player struct {
 	volumeAsked  int
 	volumeQueued bool
 
+	listen   listening
 	recorded string // the track last told its source it played
 
 	ahead *ahead // the next track's audio, asked for before its turn
@@ -175,8 +176,9 @@ func (p *Player) announce(t *music.Track, artwork []byte) {
 }
 
 func (p *Player) ended() {
+	p.finishListen(true)
 	if p.repeat == RepeatOne {
-		p.out.Seek(0)
+		p.seekOutput(0)
 		p.out.Play()
 		p.stateChanged()
 		return
@@ -500,7 +502,7 @@ func (p *Player) TogglePlay() {
 	p.record()
 	if !p.seeking && !out.Playing() {
 		if out.Position() >= out.Duration()-time.Second {
-			out.Seek(0)
+			p.seekOutput(0)
 		}
 		out.Play()
 	}
@@ -536,7 +538,7 @@ func (p *Player) Seek(t time.Duration) {
 	// Paused, it jumps at once; but a seek on its way paused it only for
 	// the jump, and this one takes its place, playing on from there.
 	if !out.Playing() && !p.seeking {
-		out.Seek(t)
+		p.seekOutput(t)
 		p.sync()
 		return
 	}
@@ -550,7 +552,7 @@ func (p *Player) Seek(t time.Duration) {
 				return
 			}
 			p.seeking = false
-			out.Seek(t)
+			p.seekOutput(t)
 			if p.playing || !p.fade.silent() {
 				out.Play()
 			}
@@ -630,6 +632,8 @@ func (p *Player) Levels() ([Bands]float32, bool) {
 }
 
 func (p *Player) stop() {
+	p.finishListen(false)
+	p.listen = listening{}
 	if out := p.out; out != nil {
 		// Paused first, it fades out over a few milliseconds, rather than
 		// stopping with a click.
@@ -739,6 +743,7 @@ func (p *Player) loadSkipping(at, skipped, dir int, play bool, from time.Duratio
 			p.gain = normGain(info)
 			p.watch = &watched{stream: s, now: p.now, ended: func() { p.post(func() {}) }}
 			p.out = audio.NewPlayer(p.watch)
+			p.listen.sink, _ = src.(music.Scrobbler)
 			// From its middle, as a session picked up again, it fades in.
 			level := 1.0
 			if p.pending > 0 {
@@ -754,7 +759,7 @@ func (p *Player) loadSkipping(at, skipped, dir int, play bool, from time.Duratio
 				})
 			})
 			if p.pending > 0 {
-				p.out.Seek(p.pending)
+				p.seekOutput(p.pending)
 				p.pending = 0
 			}
 			if p.playing {
