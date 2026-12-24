@@ -155,8 +155,7 @@ func (a *app) wallPane(artFn func() *artwork, accent func() s.Color, pointerIn *
 }
 
 // wallSong is the song playing, over the wall: its cover, which breathes
-// as Now Playing's does, its name, and the line of its lyrics sung, with
-// the next.
+// as Now Playing's does, its name, and five lines of lyrics.
 func (a *app) wallSong(artFn func() *artwork, top float32, hFn func() float32) {
 	pl := a.pl
 	ui.Row().Key("wall-song").Style(
@@ -236,34 +235,56 @@ func (a *app) wallSong(artFn func() *artwork, top float32, hFn func() float32) {
 					a.songMenu(tr, 20, white.Alpha(0.7)).Style(s.Margin(0, -8, 0, 0))
 				})
 				a.artistLinks(tr, white.Alpha(0.6), white, true).Style(s.FontSize(14), s.SingleLine(true))
-				linesFn := func() []lyrics.Line {
-					a.ps.lyricsRev.Get()
-					l, _ := pl.Lyrics()
-					return l
-				}
-				ui.Show(func() bool { return len(linesFn()) > 0 }, func() {
-					cur := a.watchTimedIndex(linesFn, nil)
-					lang := ui.NewMemo(func() string { return lyrics.Lang(linesFn()) })
-					ui.Text(func() string {
-						lines := linesFn()
-						if i := cur.Get(); i >= 0 && i < len(lines) {
-							return lines[i].Text
-						}
-						return ""
-					}).Lang(lang).Style(s.FontSize(17), s.FontWeight(700), s.TextColor(white.Alpha(0.85)), s.MaxLines(2), s.Margin(14, 0, 0, 0))
-					ui.Show(func() bool {
-						lines := linesFn()
-						return cur.Get()+1 < len(lines)
-					}, func() {
-						ui.Text(func() string {
-							lines := linesFn()
-							if i := cur.Get() + 1; i >= 0 && i < len(lines) {
-								return lines[i].Text
-							}
-							return ""
-						}).Lang(lang).Style(s.FontSize(14), s.FontWeight(600), s.TextColor(white.Alpha(0.38)), s.SingleLine(true))
-					})
+				ui.DynamicOn(a.ps.lyricsRev.Get, func(_ int) {
+					lines, _ := pl.Lyrics()
+					if len(lines) > 0 {
+						a.wallLyrics(lines, hFn)
+					}
 				})
+			})
+		})
+	})
+}
+
+// Keep the sung line in the second slot, leaving room above it even at the start.
+func (a *app) wallLyrics(lines []lyrics.Line, hFn func() float32) {
+	cur := a.watchTimedIndex(func() []lyrics.Line { return lines }, nil)
+	at := ui.AnimateTo(func() float32 { return float32(max(0, cur.Get())) },
+		ui.Animation{Duration: 360 * time.Millisecond})
+	lang := lyrics.Lang(lines)
+	step := func() float32 { return min(36, (hFn()-80)/5) }
+	visible := ui.NewMemoFunc(func() []int {
+		i := int(at.Get())
+		var out []int
+		for j := max(0, i-1); j < min(len(lines), i+5); j++ {
+			out = append(out, j)
+		}
+		return out
+	}, slices.Equal)
+	ui.Box().Style(s.Height(func() s.Length { return s.Length(5 * step()) }),
+		s.Margin(6, 0, 0, 0), s.Overflow(s.Clip)).Children(func() {
+		ui.For(visible, func(i int) int { return i }, func(i int) {
+			l := lines[i]
+			active := ui.AnimateTo(func() float32 {
+				if cur.Get() == i {
+					return 1
+				}
+				return 0
+			}, ui.Animation{Duration: 260 * time.Millisecond})
+			ui.ButtonBase().Key(i).Label(l.Text).Style(
+				s.Position(s.Absolute), s.Left(0), s.Right(0),
+				s.Top(func() s.Length { return s.Length((float32(i) - at.Get() + 1) * step()) }),
+				s.Height(func() s.Length { return s.Length(step()) }),
+				s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Start),
+				s.Radius(6), s.Hover(s.Background(white.Alpha(0.08))),
+			).OnClick(func() { a.pl.Seek(l.At) }).Children(func() {
+				ui.Text(l.Text).Lang(lang).Style(s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+					s.FontWeight(700), s.FontSize(func() float32 {
+						return min(step()*0.8, 17+6*active.Get())
+					}), s.TextColor(func() s.Color {
+						d := float32(math.Abs(float64(float32(i) - at.Get())))
+						return white.Alpha(0.58 - 0.11*d + 0.42*active.Get())
+					}))
 			})
 		})
 	})

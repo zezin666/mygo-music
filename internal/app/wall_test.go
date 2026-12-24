@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"mygo-music/internal/lyrics"
 	"mygo-music/internal/music"
 )
 
@@ -184,4 +185,26 @@ func solidBitmap(col style.Color) *ui.Bitmap {
 		}
 	}
 	return ui.NewBitmap(img)
+}
+
+// Clicking a lyric seeks and brings the following lines into reach.
+func TestWallLyricSeek(t *testing.T) {
+	a, tt := wallApp(t, 3, 0)
+	var lines []lyrics.Line
+	for i := range 9 {
+		lines = append(lines, lyrics.Line{At: time.Duration(i) * time.Second, Text: fmt.Sprintf("Verse %d", i)})
+	}
+	a.pl.SetLyrics(lines)
+	tt.Frame()
+	for _, i := range []int{3, 6, 5} {
+		if err := tt.Click(lines[i].Text); err != nil {
+			t.Fatal(err)
+		}
+		if got := a.pl.Position(); got != lines[i].At {
+			t.Fatalf("position %v, want %v", got, lines[i].At)
+		}
+		tt.Frame()
+		tt.Advance(time.Second)
+		tt.Frame()
+	}
 }
