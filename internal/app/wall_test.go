@@ -208,3 +208,27 @@ func TestWallLyricSeek(t *testing.T) {
 		tt.Frame()
 	}
 }
+
+// The outgoing lyric used to stick to the top and overlap the next click target.
+func TestWallLyricMotion(t *testing.T) {
+	a, tt := wallApp(t, 3, 0)
+	a.pl.SetLyrics([]lyrics.Line{
+		{Text: "First"},
+		{At: time.Second, Text: "Second"},
+		{At: 2 * time.Second, Text: "Third"},
+	})
+	a.pl.Seek(time.Second)
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	a.pl.Seek(2 * time.Second)
+	tt.Frame()
+	for range 12 {
+		tt.Advance(30 * time.Millisecond)
+		tt.Frame()
+		next := find(t, tt, "Second")
+		if prev, ok := tt.Find("First"); ok && prev.Y+prev.H > next.Y+0.01 {
+			t.Fatalf("overlapping lyric buttons: %v and %v", prev, next)
+		}
+	}
+}

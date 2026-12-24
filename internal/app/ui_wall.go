@@ -273,14 +273,17 @@ func (a *app) wallLyrics(lines []lyrics.Line, hFn func() float32) {
 			}, ui.Animation{Duration: 260 * time.Millisecond})
 			ui.ButtonBase().Key(i).Label(l.Text).Style(
 				s.Position(s.Absolute), s.Left(0), s.Right(0),
-				s.Top(func() s.Length { return s.Length((float32(i) - at.Get() + 1) * step()) }),
+				s.Top(0), ui.LivePose(func() s.Transform {
+					return s.Transform{Y: (float32(i) - at.Get() + 1) * step()}
+				}),
 				s.Height(func() s.Length { return s.Length(step()) }),
 				s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Start),
 				s.Radius(6), s.Hover(s.Background(white.Alpha(0.08))),
 			).OnClick(func() { a.pl.Seek(l.At) }).Children(func() {
 				ui.Text(l.Text).Lang(lang).Style(s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 					s.FontWeight(700), s.FontSize(func() float32 {
-						return min(step()*0.8, 17+6*active.Get())
+						base := min(21, step()*0.72)
+						return base + active.Get()*(min(27, step()*0.88)-base)
 					}), s.TextColor(func() s.Color {
 						d := float32(math.Abs(float64(float32(i) - at.Get())))
 						return white.Alpha(0.58 - 0.11*d + 0.42*active.Get())
